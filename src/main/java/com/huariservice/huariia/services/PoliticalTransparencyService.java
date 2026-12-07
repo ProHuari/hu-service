@@ -7,6 +7,7 @@ import com.huariservice.huariia.dto.ParliamentarianExpenseRequest;
 import com.huariservice.huariia.dto.ParliamentarianExpenseResponse;
 import com.huariservice.huariia.dto.ParliamentarianRequest;
 import com.huariservice.huariia.dto.ParliamentarianResponse;
+import com.huariservice.huariia.dto.TransparencySummaryResponse;
 import com.huariservice.huariia.entities.LegislativeBill;
 import com.huariservice.huariia.entities.Parliamentarian;
 import com.huariservice.huariia.entities.ParliamentarianExpense;
@@ -227,6 +228,23 @@ public class PoliticalTransparencyService {
                 expenseRepository.findRankingByParliamentarian(),
                 expenseRepository.findDistributionByCategory(),
                 expenseRepository.findDistributionByState()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public TransparencySummaryResponse getTransparencySummary() {
+        long deputiesCount = parliamentarianRepository.countByChamber(ParliamentarianChamber.CHAMBER_OF_DEPUTIES);
+        long senatorsCount = parliamentarianRepository.countByChamber(ParliamentarianChamber.FEDERAL_SENATE);
+        long totalParliamentarians = parliamentarianRepository.count();
+        long totalBillsCount = legislativeBillRepository.count();
+        long totalExpensesCount = expenseRepository.count();
+        return new TransparencySummaryResponse(
+                totalParliamentarians,
+                deputiesCount,
+                senatorsCount,
+                totalBillsCount,
+                totalExpensesCount,
+                expenseRepository.sumTotalAmount()
         );
     }
 

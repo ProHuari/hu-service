@@ -18,5 +18,7 @@ public interface ParliamentarianRepository extends JpaRepository<Parliamentarian
     List<Parliamentarian> findByPartyIgnoreCase(String party);
 
     Optional<Parliamentarian> findByExternalIdAndChamber(String externalId, ParliamentarianChamber chamber);
+
+    long countByChamber(ParliamentarianChamber chamber);
 }
 

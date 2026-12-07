@@ -22,7 +22,7 @@ public class AdminInitializer implements ApplicationRunner {
 
     private static final String DEFAULT_ADMIN_NAME = "Administrador";
     private static final String DEFAULT_ADMIN_EMAIL = "admin@huari.com";
-    private static final String DEFAULT_ADMIN_PASSWORD = "senha123";
+    private static final String DEFAULT_ADMIN_PASSWORD = "senha123456";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;

@@ -7,6 +7,7 @@ import com.huariservice.huariia.dto.ParliamentarianExpenseRequest;
 import com.huariservice.huariia.dto.ParliamentarianExpenseResponse;
 import com.huariservice.huariia.dto.ParliamentarianRequest;
 import com.huariservice.huariia.dto.ParliamentarianResponse;
+import com.huariservice.huariia.dto.TransparencySummaryResponse;
 import com.huariservice.huariia.dto.cnpj.ExpenseSupplierAuditResponse;
 import com.huariservice.huariia.entities.enums.ParliamentarianChamber;
 import com.huariservice.huariia.services.CnpjIntegrationService;
@@ -34,6 +35,15 @@ public class PoliticalTransparencyController {
 
     private final PoliticalTransparencyService transparencyService;
     private final CnpjIntegrationService cnpjIntegrationService;
+
+    @GetMapping("/resumo")
+    @Operation(summary = "Returns consolidated transparency metrics (parliamentarians, bills, and CEAP totals)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Consolidated transparency summary retrieved successfully")
+    })
+    public ResponseEntity<TransparencySummaryResponse> getTransparencySummary() {
+        return ResponseEntity.ok(transparencyService.getTransparencySummary());
+    }
 
     @PostMapping("/parlamentares")
     @Operation(summary = "Registers a parliamentarian (Deputy or Senator) (ADMIN only)")

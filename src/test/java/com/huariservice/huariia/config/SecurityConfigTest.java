@@ -94,6 +94,19 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("Public GET on /transparencia/resumo should return 200 with consolidated platform metrics")
+    void withoutToken_transparencySummary_returns200() throws Exception {
+        mockMvc.perform(get("/transparencia/resumo"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalParliamentarians").exists())
+                .andExpect(jsonPath("$.deputiesCount").exists())
+                .andExpect(jsonPath("$.senatorsCount").exists())
+                .andExpect(jsonPath("$.totalBillsCount").exists())
+                .andExpect(jsonPath("$.totalExpensesCount").exists())
+                .andExpect(jsonPath("$.totalExpensesAmount").exists());
+    }
+
+    @Test
     @DisplayName("Public GET on /transparencia/despesas/resumo should return 200 with aggregated summary fields")
     void withoutToken_expenseSummary_returns200() throws Exception {
         mockMvc.perform(get("/transparencia/despesas/resumo"))
