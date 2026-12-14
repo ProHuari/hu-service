@@ -188,13 +188,42 @@ public class SenadoIntegrationService {
 
     private SenadoMatterDto extractMatter(JsonNode node) {
         JsonNode idNode = node.path("IdentificacaoMateria");
-        Long codigo = idNode.path("CodigoMateria").asLong(0L);
-        String sigla = idNode.path("SiglaSubtipoMateria").asText("PL");
-        Integer numero = idNode.path("NumeroMateria").asInt(0);
-        Integer ano = idNode.path("AnoMateria").asInt(0);
-        String ementa = node.path("DadosBasicosMateria").path("EmentaMateria").asText(null);
-        String autor = node.path("AutoresPrincipal").path("AutorPrincipal").path("NomeAutor").asText(null);
-        String url = node.path("DadosBasicosMateria").path("UrlDetalheMateria").asText(null);
+        JsonNode dadosNode = node.path("DadosBasicosMateria");
+
+        long codigo = parseLongSafe(firstNonBlankText(
+                node.path("Codigo"),
+                idNode.path("CodigoMateria")), 0L);
+
+        String sigla = firstNonBlankText(
+                node.path("Sigla"),
+                idNode.path("SiglaSubtipoMateria"));
+        if (sigla == null) {
+            sigla = "PL";
+        }
+
+        int numero = parseIntSafe(firstNonBlankText(
+                node.path("Numero"),
+                idNode.path("NumeroMateria")), 0);
+
+        int ano = parseIntSafe(firstNonBlankText(
+                node.path("Ano"),
+                idNode.path("AnoMateria")), 0);
+
+        String ementa = firstNonBlankText(
+                node.path("Ementa"),
+                dadosNode.path("EmentaMateria"));
+
+        String autor = firstNonBlankText(
+                node.path("Autor"),
+                node.path("AutoresPrincipal").path("AutorPrincipal").path("NomeAutor"));
+
+        String rawUrl = firstNonBlankText(
+                node.path("UrlDetalheMateria"),
+                dadosNode.path("UrlDetalheMateria"));
+
+        String url = (codigo > 0 && (rawUrl == null || rawUrl.contains("/dadosabertos/")))
+                ? "https://www25.senado.leg.br/web/atividade/materias/-/materia/" + codigo
+                : rawUrl;
 
         return new SenadoMatterDto(
                 codigo,
@@ -205,5 +234,39 @@ public class SenadoIntegrationService {
                 autor,
                 url
         );
+    }
+
+    private String firstNonBlankText(JsonNode... nodes) {
+        for (JsonNode candidate : nodes) {
+            if (candidate != null && !candidate.isMissingNode() && !candidate.isNull()) {
+                String value = candidate.asText("").trim();
+                if (!value.isEmpty()) {
+                    return value;
+                }
+            }
+        }
+        return null;
+    }
+
+    private long parseLongSafe(String raw, long defaultValue) {
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Long.parseLong(raw.trim());
+        } catch (NumberFormatException ex) {
+            return defaultValue;
+        }
+    }
+
+    private int parseIntSafe(String raw, int defaultValue) {
+        if (raw == null || raw.isBlank()) {
+            return defaultValue;
+        }
+        try {
+            return Integer.parseInt(raw.trim());
+        } catch (NumberFormatException ex) {
+            return defaultValue;
+        }
     }
 }
