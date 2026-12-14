@@ -61,14 +61,17 @@ public class PoliticalTransparencyController {
     }
 
     @GetMapping("/parlamentares")
-    @Operation(summary = "Lists parliamentarians with pagination (optional filter by chamber)")
+    @Operation(summary = "Lists parliamentarians with pagination and optional filters (chamber, search, state, party)")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Paginated list of parliamentarians")
     })
     public ResponseEntity<Page<ParliamentarianResponse>> listParliamentarians(
             @RequestParam(required = false) ParliamentarianChamber chamber,
+            @RequestParam(required = false) String search,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String party,
             @ParameterObject Pageable pageable) {
-        return ResponseEntity.ok(transparencyService.listParliamentarians(chamber, pageable));
+        return ResponseEntity.ok(transparencyService.listParliamentarians(chamber, search, state, party, pageable));
     }
 
     @GetMapping("/parlamentares/{id}")
