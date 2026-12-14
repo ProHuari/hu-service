@@ -2,10 +2,13 @@ package com.huariservice.huariia.services;
 
 import com.huariservice.huariia.config.CacheConfig;
 import com.huariservice.huariia.dto.camara.*;
+import com.huariservice.huariia.entities.LegislativeBill;
 import com.huariservice.huariia.entities.Parliamentarian;
 import com.huariservice.huariia.entities.enums.ParliamentarianChamber;
+import com.huariservice.huariia.repositories.LegislativeBillRepository;
 import com.huariservice.huariia.repositories.ParliamentarianRepository;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.cache.annotation.Cacheable;
@@ -30,14 +33,18 @@ public class CamaraIntegrationService {
 
     private final RestClient restClient;
     private final ParliamentarianRepository parliamentarianRepository;
+    private final LegislativeBillRepository legislativeBillRepository;
     private final String baseUrl;
 
+    @Autowired
     public CamaraIntegrationService(
             @Qualifier("camaraRestClient") RestClient restClient,
             ParliamentarianRepository parliamentarianRepository,
+            LegislativeBillRepository legislativeBillRepository,
             @Value("${app.camara.base-url:https://dadosabertos.camara.leg.br/api/v2}") String baseUrl) {
         this.restClient = restClient;
         this.parliamentarianRepository = parliamentarianRepository;
+        this.legislativeBillRepository = legislativeBillRepository;
         this.baseUrl = baseUrl;
     }
 
@@ -125,7 +132,8 @@ public class CamaraIntegrationService {
         try {
             UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/proposicoes")
                     .queryParam("ordem", "DESC")
-                    .queryParam("ordenarPor", "ano");
+                    .queryParam("ordenarPor", "id")
+                    .queryParam("itens", 30);
 
             String type = (siglaTipo != null && !siglaTipo.isBlank()) ? siglaTipo.trim().toUpperCase() : "PL";
             builder.queryParam("siglaTipo", type);
@@ -153,6 +161,84 @@ public class CamaraIntegrationService {
             log.warn("Unexpected error reading propositions from Camara API: {}", ex.getMessage());
             return Collections.emptyList();
         }
+    }
+
+    /**
+     * Synchronizes real legislative bills (PL, PEC, PLP, MPV) from the Camara API into the local database,
+     * avoiding duplicates by normalized bill code.
+     */
+    public CamaraSyncSummaryResponse syncPropositionsToDatabase(String siglaTipo, Integer year, Integer limit) {
+        try {
+            List<CamaraPropositionDto> remotePropositions = fetchPropositions(siglaTipo, year, null);
+            if (remotePropositions.isEmpty()) {
+                return CamaraSyncSummaryResponse.fallback(
+                        "Nenhuma proposição foi retornada pela API da Câmara para sincronização (ou a API externa está instável).");
+            }
+
+            int maxItems = (limit != null && limit > 0)
+                    ? Math.min(limit, remotePropositions.size())
+                    : remotePropositions.size();
+            List<CamaraPropositionDto> targetList = remotePropositions.subList(0, maxItems);
+
+            int created = 0;
+            int updated = 0;
+
+            for (CamaraPropositionDto remote : targetList) {
+                String type = (remote.siglaTipo() != null && !remote.siglaTipo().isBlank())
+                        ? remote.siglaTipo().trim().toUpperCase()
+                        : "PL";
+                Integer numero = remote.numero();
+                Integer ano = remote.ano();
+                if (numero == null || ano == null || numero <= 0 || ano <= 0) {
+                    continue;
+                }
+
+                String code = type + " " + numero + "/" + ano;
+                String ementa = (remote.ementa() != null && !remote.ementa().isBlank())
+                        ? remote.ementa().trim()
+                        : "Proposição legislativa registrada na Câmara dos Deputados.";
+                String title = buildPropositionTitle(code, ementa);
+                String portalUrl = remote.id() != null
+                        ? "https://www.camara.leg.br/propostas-legislativas/" + remote.id()
+                        : remote.uri();
+
+                Optional<LegislativeBill> existingOpt = legislativeBillRepository.findByCodeIgnoreCase(code);
+                LegislativeBill entity;
+                if (existingOpt.isPresent()) {
+                    entity = existingOpt.get();
+                    updated++;
+                } else {
+                    entity = new LegislativeBill();
+                    entity.setCode(code);
+                    created++;
+                }
+
+                entity.setTitle(title);
+                entity.setSummary(ementa);
+                entity.setStatus("Em tramitação — Câmara dos Deputados");
+                if (portalUrl != null && !portalUrl.isBlank()) {
+                    entity.setFullText("Fonte oficial: " + portalUrl);
+                }
+
+                legislativeBillRepository.save(entity);
+            }
+
+            return CamaraSyncSummaryResponse.success(created + updated, created, updated);
+        } catch (Exception ex) {
+            log.error("Failed to sync propositions with local database: {}", ex.getMessage(), ex);
+            return CamaraSyncSummaryResponse.fallback(
+                    "Falha ao sincronizar proposições com o banco local: " + ex.getMessage());
+        }
+    }
+
+    private String buildPropositionTitle(String code, String ementa) {
+        String prefix = code + " — ";
+        int maxSummaryChars = Math.max(20, 200 - prefix.length());
+        String compact = ementa.replaceAll("\\s+", " ").trim();
+        if (compact.length() <= maxSummaryChars) {
+            return prefix + compact;
+        }
+        return prefix + compact.substring(0, maxSummaryChars - 3).trim() + "...";
     }
 
     /**
