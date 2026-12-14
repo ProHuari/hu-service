@@ -33,7 +33,10 @@ class SecurityConfigTest {
     @Test
     @DisplayName("Public GET on /transparencia/parlamentares should be permitted without authentication")
     void withoutToken_transparency_isPermitted() throws Exception {
-        mockMvc.perform(get("/transparencia/parlamentares"))
+        mockMvc.perform(get("/transparencia/parlamentares")
+                        .param("state", "SP")
+                        .param("party", "PSOL")
+                        .param("search", "Erika"))
                 .andExpect(status().isOk());
     }
 
@@ -91,6 +94,14 @@ class SecurityConfigTest {
                 .andExpect(jsonPath("$.status").value(401))
                 .andExpect(jsonPath("$.error").value("Unauthorized"))
                 .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    @DisplayName("POST on /transparencia/camara/proposicoes/sincronizacoes must require authentication")
+    void withoutToken_camaraPropositionsSync_returns401() throws Exception {
+        mockMvc.perform(post("/transparencia/camara/proposicoes/sincronizacoes"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401));
     }
 
     @Test
