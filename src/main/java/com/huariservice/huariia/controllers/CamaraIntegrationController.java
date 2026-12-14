@@ -71,4 +71,18 @@ public class CamaraIntegrationController {
             @RequestParam(name = "limit", required = false, defaultValue = "50") Integer limit) {
         return ResponseEntity.ok(camaraService.syncDeputiesToDatabase(uf, limit));
     }
+
+    @PostMapping("/proposicoes/sincronizacoes")
+    @Operation(summary = "Synchronizes legislative bills (propositions) from Camara dos Deputados into the local database (ADMIN only)")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Propositions synchronized successfully"),
+            @ApiResponse(responseCode = "401", description = "Unauthorized"),
+            @ApiResponse(responseCode = "403", description = "Forbidden - requires ADMIN role")
+    })
+    public ResponseEntity<CamaraSyncSummaryResponse> syncPropositions(
+            @RequestParam(name = "sigla-tipo", required = false, defaultValue = "PL") String siglaTipo,
+            @RequestParam(name = "ano", required = false) Integer ano,
+            @RequestParam(name = "limit", required = false, defaultValue = "30") Integer limit) {
+        return ResponseEntity.ok(camaraService.syncPropositionsToDatabase(siglaTipo, ano, limit));
+    }
 }
