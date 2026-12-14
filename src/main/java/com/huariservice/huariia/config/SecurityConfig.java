@@ -86,6 +86,7 @@ public class SecurityConfig {
                         .requestMatchers("/usuarios", "/usuarios/**").hasRole("ADMIN")
 
                         .requestMatchers(HttpMethod.POST, "/transparencia/camara/sincronizacoes").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/transparencia/camara/proposicoes/sincronizacoes").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.GET, PUBLIC_READ_CONTENT_ENDPOINTS).permitAll()
                         .requestMatchers(HttpMethod.GET, "/aulas", "/aulas/**").authenticated()
                         .requestMatchers(ADMIN_CONTENT_ENDPOINTS).hasRole("ADMIN")
