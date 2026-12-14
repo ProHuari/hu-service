@@ -68,9 +68,25 @@ public class PoliticalTransparencyService {
 
     @Transactional(readOnly = true)
     public Page<ParliamentarianResponse> listParliamentarians(ParliamentarianChamber chamber, Pageable pageable) {
-        Page<Parliamentarian> page = (chamber != null)
-                ? parliamentarianRepository.findByChamber(chamber, pageable)
-                : parliamentarianRepository.findAll(pageable);
+        return listParliamentarians(chamber, null, null, null, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public Page<ParliamentarianResponse> listParliamentarians(
+            ParliamentarianChamber chamber,
+            String search,
+            String state,
+            String party,
+            Pageable pageable) {
+        String cleanSearch = (search != null && !search.isBlank()) ? search.trim() : null;
+        String cleanState = (state != null && !state.isBlank()) ? state.trim().toUpperCase(Locale.ROOT) : null;
+        String cleanParty = (party != null && !party.isBlank()) ? party.trim().toUpperCase(Locale.ROOT) : null;
+
+        Page<Parliamentarian> page = (cleanSearch == null && cleanState == null && cleanParty == null)
+                ? (chamber != null
+                    ? parliamentarianRepository.findByChamber(chamber, pageable)
+                    : parliamentarianRepository.findAll(pageable))
+                : parliamentarianRepository.findWithFilters(chamber, cleanState, cleanParty, cleanSearch, pageable);
         return page.map(ParliamentarianResponse::from);
     }
 
