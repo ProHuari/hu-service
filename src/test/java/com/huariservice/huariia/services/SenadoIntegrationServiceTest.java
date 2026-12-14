@@ -162,6 +162,46 @@ class SenadoIntegrationServiceTest {
     }
 
     @Test
+    @DisplayName("Should parse current flat JSON structure returned by Senado PesquisaBasicaMateria API")
+    void shouldParseFlatSenadoMattersPayloadSuccessfully() {
+        String json = """
+                {
+                  "PesquisaBasicaMateria": {
+                    "Materias": {
+                      "Materia": [
+                        {
+                          "Codigo": "172395",
+                          "Sigla": "PL",
+                          "Numero": "00002",
+                          "Ano": "2026",
+                          "Ementa": "Institui a Política Nacional de Combate ao Discurso de Ódio.",
+                          "Autor": "Senador Randolfe Rodrigues (PT/AP)",
+                          "UrlDetalheMateria": "https://legis.senado.leg.br/dadosabertos/materia/172395"
+                        }
+                      ]
+                    }
+                  }
+                }
+                """;
+
+        when(restClient.get()).thenReturn(requestHeadersUriSpec);
+        when(requestHeadersUriSpec.uri(anyString())).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
+        when(responseSpec.body(String.class)).thenReturn(json);
+
+        List<SenadoMatterDto> matters = service.fetchMatters("PL", 2026);
+
+        assertNotNull(matters);
+        assertEquals(1, matters.size());
+        assertEquals(172395L, matters.get(0).codigo());
+        assertEquals("PL", matters.get(0).sigla());
+        assertEquals(2, matters.get(0).numero());
+        assertEquals(2026, matters.get(0).ano());
+        assertEquals("Senador Randolfe Rodrigues (PT/AP)", matters.get(0).autor());
+        assertEquals("https://www25.senado.leg.br/web/atividade/materias/-/materia/172395", matters.get(0).urlDetalhes());
+    }
+
+    @Test
     @DisplayName("Should return empty list gracefully when matters query fails")
     void shouldReturnEmptyListWhenMattersQueryFails() {
         when(restClient.get()).thenReturn(requestHeadersUriSpec);
