@@ -220,7 +220,7 @@ public class DevDataSeeder implements CommandLineRunner {
                 null, "Nikolas Ferreira", ParliamentarianChamber.CHAMBER_OF_DEPUTIES, "PL", "MG", "204526"));
 
         Parliamentarian erika = parliamentarianRepository.save(new Parliamentarian(
-                null, "Erika Hilton", ParliamentarianChamber.CHAMBER_OF_DEPUTIES, "PSOL", "SP", "220639"));
+                null, "Erika Hilton", ParliamentarianChamber.CHAMBER_OF_DEPUTIES, "PSOL", "SP", "220645"));
 
         Parliamentarian kim = parliamentarianRepository.save(new Parliamentarian(
                 null, "Kim Kataguiri", ParliamentarianChamber.CHAMBER_OF_DEPUTIES, "UNIÃO", "SP", "204536"));
