@@ -5,8 +5,10 @@ import com.huariservice.huariia.dto.camara.CamaraExpenseDto;
 import com.huariservice.huariia.dto.camara.CamaraPropositionDto;
 import com.huariservice.huariia.dto.camara.CamaraSyncSummaryResponse;
 import com.huariservice.huariia.dto.camara.CamaraWrapperResponse;
+import com.huariservice.huariia.entities.LegislativeBill;
 import com.huariservice.huariia.entities.Parliamentarian;
 import com.huariservice.huariia.entities.enums.ParliamentarianChamber;
+import com.huariservice.huariia.repositories.LegislativeBillRepository;
 import com.huariservice.huariia.repositories.ParliamentarianRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -47,6 +49,9 @@ class CamaraIntegrationServiceTest {
     @Mock
     private ParliamentarianRepository parliamentarianRepository;
 
+    @Mock
+    private LegislativeBillRepository legislativeBillRepository;
+
     private CamaraIntegrationService service;
 
     @BeforeEach
@@ -54,6 +59,7 @@ class CamaraIntegrationServiceTest {
         service = new CamaraIntegrationService(
                 restClient,
                 parliamentarianRepository,
+                legislativeBillRepository,
                 "https://dadosabertos.camara.leg.br/api/v2");
     }
 
@@ -215,5 +221,63 @@ class CamaraIntegrationServiceTest {
         assertEquals("DEGRADED", summary.status());
         assertEquals(0, summary.totalFound());
         verify(parliamentarianRepository, never()).save(any(Parliamentarian.class));
+    }
+
+    @Test
+    @DisplayName("Should synchronize legislative propositions to database without duplicates")
+    void shouldSyncPropositionsToDatabaseWithoutDuplicates() {
+        CamaraPropositionDto propNew = new CamaraPropositionDto(
+                2664830L,
+                "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2664830",
+                "PL",
+                139,
+                6255,
+                2026,
+                "Estabelece medidas de segurança no atendimento ao consumidor.");
+        CamaraPropositionDto propExisting = new CamaraPropositionDto(
+                2664831L,
+                "https://dadosabertos.camara.leg.br/api/v2/proposicoes/2664831",
+                "PL",
+                139,
+                6256,
+                2026,
+                "Dispõe sobre transparência em contratos públicos.");
+        CamaraWrapperResponse<CamaraPropositionDto> wrapper = new CamaraWrapperResponse<>(
+                List.of(propNew, propExisting), List.of());
+
+        when(restClient.get()).thenReturn(requestHeadersUriSpec);
+        when(requestHeadersUriSpec.uri(anyString())).thenReturn(requestHeadersSpec);
+        when(requestHeadersSpec.retrieve()).thenReturn(responseSpec);
+        when(responseSpec.body(any(ParameterizedTypeReference.class))).thenReturn(wrapper);
+
+        LegislativeBill existing = new LegislativeBill();
+        existing.setId(50L);
+        existing.setCode("PL 6256/2026");
+
+        when(legislativeBillRepository.findByCodeIgnoreCase("PL 6255/2026")).thenReturn(Optional.empty());
+        when(legislativeBillRepository.findByCodeIgnoreCase("PL 6256/2026")).thenReturn(Optional.of(existing));
+
+        CamaraSyncSummaryResponse summary = service.syncPropositionsToDatabase("PL", 2026, 10);
+
+        assertNotNull(summary);
+        assertEquals("SUCCESS", summary.status());
+        assertEquals(2, summary.totalFound());
+        assertEquals(1, summary.createdCount());
+        assertEquals(1, summary.updatedCount());
+        verify(legislativeBillRepository, times(2)).save(any(LegislativeBill.class));
+    }
+
+    @Test
+    @DisplayName("Should return fallback summary when propositions sync fails")
+    void shouldReturnFallbackWhenPropositionsSyncFails() {
+        when(restClient.get()).thenReturn(requestHeadersUriSpec);
+        when(requestHeadersUriSpec.uri(anyString())).thenThrow(new ResourceAccessException("Connection timed out"));
+
+        CamaraSyncSummaryResponse summary = service.syncPropositionsToDatabase("PL", 2026, 10);
+
+        assertNotNull(summary);
+        assertEquals("DEGRADED", summary.status());
+        assertEquals(0, summary.totalFound());
+        verify(legislativeBillRepository, never()).save(any(LegislativeBill.class));
     }
 }
