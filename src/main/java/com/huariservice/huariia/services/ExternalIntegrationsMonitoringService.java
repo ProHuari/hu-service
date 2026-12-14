@@ -22,7 +22,7 @@ import java.util.List;
 @Service
 public class ExternalIntegrationsMonitoringService {
 
-    private static final int PROBE_TIMEOUT_MS = 2_000;
+    private static final int PROBE_TIMEOUT_MS = 4_000;
 
     private final GeminiIntegrationService geminiService;
     private final RestClient probeClient;
